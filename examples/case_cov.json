@@ -1,0 +1,93 @@
+{
+  "case_id": "cov_demo_001",
+  "research_question": "quantum fisher information flow in open quantum systems and decoherence",
+  "reference_set": [
+    {
+      "ref_id": "R001",
+      "doi": "10.1103/PhysRevA.101.012345",
+      "title": "Quantum Fisher information flow in open quantum systems",
+      "year": 2020,
+      "reason_included": "直接给出 QFI 流的定义与判据"
+    },
+    {
+      "ref_id": "R002",
+      "doi": "10.1103/PhysRevA.102.012345",
+      "title": "Quantum Fisher Information Flow in Open Quantum Systems",
+      "year": 2020,
+      "authors": [{"family": "Liu"}, {"family": "Wang"}],
+      "reason_included": "同题不同库收录，用于检验模糊匹配"
+    },
+    {
+      "ref_id": "R003",
+      "pmid": "31234567",
+      "title": "Non-Markovian quantum metrology with Fisher information",
+      "year": 2019,
+      "reason_included": "非马尔可夫情形下的计量学证据"
+    },
+    {
+      "ref_id": "R004",
+      "doi": "10.1007/BF00012345",
+      "title": "Early decoherence models in quantum optics",
+      "year": 2003,
+      "reason_included": "历史模型，用于检验时间窗影响"
+    },
+    {
+      "ref_id": "R005",
+      "doi": "10.1103/PhysRevB.90.205101",
+      "title": "Topological insulator surface states probed by ARPES",
+      "year": 2018,
+      "reason_included": "参考集里混入的相邻主题，用于检验关键词覆盖"
+    },
+    {
+      "ref_id": "R006",
+      "pmid": "12345678",
+      "title": "Quantum Fisher information in trapped ions",
+      "year": 2021,
+      "reason_included": "只有 PubMed 收录，用于检验来源缺失"
+    }
+  ],
+  "queries": [
+    {
+      "qid": "q1",
+      "source": "crossref",
+      "query_string": "quantum fisher information flow open quantum systems decoherence metrology",
+      "fields": "all",
+      "from_year": 2015,
+      "to_year": 2025
+    }
+  ],
+  "crossref": {
+    "message": {
+      "items": [
+        {
+          "DOI": "10.1103/PhysRevA.101.012345",
+          "title": ["Quantum Fisher information flow in open quantum systems"],
+          "issued": {"date-parts": [[2020]]},
+          "author": [{"family": "Liu"}, {"family": "Wang"}],
+          "container-title": ["Physical Review A"]
+        },
+        {
+          "DOI": "10.1103/PhysRevA.103.012345",
+          "title": ["Quantum Fisher information flow in open quantum systems"],
+          "issued": {"date-parts": [[2021]]},
+          "author": [{"family": "Liu"}, {"family": "Wang"}],
+          "container-title": ["Physical Review A"]
+        },
+        {
+          "DOI": "",
+          "PMID": "31234567",
+          "title": ["Non-Markovian quantum metrology with Fisher information"],
+          "issued": {"date-parts": [[2019]]},
+          "author": [{"family": "Zhao"}]
+        },
+        {
+          "DOI": "10.1103/PhysRevA.99.032111",
+          "title": ["Quantum Fisher information in dissipative spin chains"],
+          "issued": {"date-parts": [[2018]]},
+          "author": [{"family": "Chen"}]
+        }
+      ]
+    }
+  },
+  "output_contract": {}
+}
