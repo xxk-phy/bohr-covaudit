@@ -1,0 +1,34 @@
+{
+  "$schema": "https://playground.agentic.science/schemas/characterization/v1",
+  "task_type": "skill_authoring",
+  "note": "非论文复现任务，deviations_from_paper 为空是正确结果。本包交付可被平台加载执行的 Skill；下列 envelope / failure_modes 来自本地实测（examples/case_cov.json），不冒充正式案例结果。",
+  "deviations_from_paper": [],
+  "envelope": [
+    {"param": "reference_set_size", "min": 1, "max": 2000, "unit": "条", "tested": false},
+    {"param": "corpus_size", "min": 1, "max": 5000, "unit": "条", "tested": true},
+    {"param": "queries_logged", "min": 1, "max": 200, "unit": "条查询", "tested": true},
+    {"param": "supplement_rounds", "min": 0, "max": 2, "unit": "轮", "tested": true}
+  ],
+  "failure_modes": [
+    {
+      "condition": "案例只给检索语料、不给 queries 日志",
+      "symptom": "退化为把 research_question 原句当作唯一已知查询，漏检归因里的 term_cover 会偏保守（更容易判 query_term_gap），报告中标注该假设"
+    },
+    {
+      "condition": "参考集条目缺年份或作者",
+      "symptom": "模糊匹配放弃 Δyear 与作者重叠约束，只用题名相似度，灰区（0.82–0.92）比例上升，ambiguous 单列不计命中"
+    },
+    {
+      "condition": "语料里出现同题不同 DOI（预印本 / 正式版 / 错录）",
+      "symptom": "归入 identifier_anomaly 并列出冲突记录，不自动合并，避免用错身份把漏检算成命中"
+    },
+    {
+      "condition": "参考集本身含撤稿或无法获取全文的条目",
+      "symptom": "在 reference.json 的 declared_unavailable 中单列，并在报告中说明处理方式；不静默计入分母或删除"
+    }
+  ],
+  "sensitivity": [
+    {"param": "AUTO_T 阈值（0.92）", "range": "0.88..0.96", "outcome_metric": "覆盖率高估/低估", "outcome_range": "0.88 时同题不同年（预印本）会被算命中，覆盖率虚高"},
+    {"param": "补检停止阈值（0.1）", "range": "0.05..0.2", "outcome_metric": "补检轮次与边际收益", "outcome_range": "0.05 时多跑一轮，本轮实测收益仍为 0，属空转"}
+  ]
+}
