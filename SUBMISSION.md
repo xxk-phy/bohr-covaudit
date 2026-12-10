@@ -30,7 +30,7 @@
 5. **不给假精度**：参考集是已知集，覆盖率只回答"已知集里检到了多少"，不回答"领域内还有多少"；样本小不报置信区间。
 
 输入：`/input/case.json`（`reference_set`、`queries`、各库原始响应、`output_contract`，后两者可缺省）。
-输出：`result.json` 主交付 + `hit_matrix.csv`（逐条状态）+ `miss_attribution.csv`（逐条归因）+ `supplement.csv`（每轮补检）+ `coverage_report.md` + `validation.json`。
+输出：`result.json` 主交付 + `hit_matrix.csv`（逐条状态）+ `miss_attribution.csv`（逐条归因）+ `supplement.csv`（每轮补检）+ `comparison.md`（同条件对照）+ `coverage_report.md` + `validation.json`。对照不是口头描述：`scripts/cov_compare.py` 在同一批中间产物上算出基础做法的分母、命中与漏检列名数，与本 Skill 并排给出差值。
 
 ## 好效果
 
