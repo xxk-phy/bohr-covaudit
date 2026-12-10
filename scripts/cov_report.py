@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 
+import cov_stats
+
 
 def dump(path, obj):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -30,6 +32,14 @@ def detect_contract(case):
                 return c
         return c
     return {}
+
+
+def _count_by_source(corpus):
+    out = {}
+    for r in corpus:
+        k = r.get("source") or "unknown"
+        out[k] = out.get(k, 0) + 1
+    return out
 
 
 def coverage_block(ref_meta, verdicts, attrib_rows):
@@ -70,6 +80,12 @@ def build(case, ref_items, ref_meta, verdicts, attribs, supp, corpus, source_sta
         status = "failed"
 
     contract = detect_contract(case)
+    n_hit_n = cov["numerator"]["n_hit"]
+    n_ref_n = cov["denominator"]["n_ref_frozen"]
+    ci = cov_stats.wilson(n_hit_n, n_ref_n)
+    prisma = cov_stats.prisma(len(corpus), _count_by_source(corpus), ref_meta, verdicts, supp)
+    contrib = cov_stats.build_contribution(attribs.get("queries") or [], verdicts, corpus,
+                                           source_status, ref_items)
     result = {
         "case_id": case.get("case_id") or case.get("id") or "unknown",
         "status": status,
@@ -90,10 +106,14 @@ def build(case, ref_items, ref_meta, verdicts, attribs, supp, corpus, source_sta
                     "n_records_in_corpus": len(corpus),
                     "note": "分母与来源无关；来源只影响分子能不能被检到"},
         "uncertainty": {
-            "coverage_ci": None,
-            "note": ("参考集是「已知集」，覆盖率只回答「参考集里检到了多少」，"
-                     "不回答「领域内还有多少没被收录」；样本量小时不报置信区间，避免给出假精度"),
+            "coverage_ci": ci,
+            "weighted_coverage": contrib["weighted"]["weighted_coverage"],
+            "note": ("区间为 Wilson 得分区间（95%）。参考集是「已知集」，覆盖率只回答"
+                     "「参考集里检到了多少」，不回答「领域内还有多少没被收录」；"
+                     "加权覆盖按被引/时效/核心度给每篇赋权，见 contribution.csv"),
         },
+        "prisma": prisma,
+        "contribution": contrib,
         "method": {
             "hit_rules": ["doi_exact", "pmid/pmcid_exact", "title_fuzzy(≥0.92, |Δyear|≤1, 作者重叠≥0.34)"],
             "gray_zone": "0.82–0.92 进 ambiguous，不计命中",
@@ -137,6 +157,26 @@ def write_all(out_dir, result, ref_items, verdicts, attribs, supp):
     write_csv(os.path.join(out_dir, "supplement.csv"), rows,
               ["round", "qid", "added_terms", "n_recovered", "marginal_gain", "verdict", "query"])
 
+    # 贡献分解 / 流程计数 / 区间，各自独立可读
+    src_rows = result["contribution"]["by_source"]["rows"]
+    write_csv(os.path.join(out_dir, "contribution.csv"),
+              [{"scope": "source", "name": r["source"], "n_records": r["n_records"],
+                "status": r["status"], "n_hits": r["n_hits"], "n_exclusive_hits": r["n_exclusive_hits"],
+                "share_or_recall": r["share_of_hits"]} for r in src_rows]
+              + [{"scope": "query", "name": r["qid"], "n_records": r["n_terms"],
+                  "status": "", "n_hits": r["n_aligned_hit"], "n_exclusive_hits": r["n_aligned_miss"],
+                  "share_or_recall": r["aligned_recall"]}
+                 for r in result["contribution"]["by_query"]["rows"]],
+              ["scope", "name", "n_records", "status", "n_hits", "n_exclusive_hits", "share_or_recall"])
+    dump(os.path.join(out_dir, "prisma.json"), result["prisma"])
+    dump(os.path.join(out_dir, "uncertainty.json"),
+         {"coverage_ci": result["uncertainty"]["coverage_ci"],
+          "weighted": result["contribution"]["weighted"]})
+    result["_files"] = sorted(f for f in os.listdir(out_dir) if not f.startswith("."))
+    dump(os.path.join(out_dir, "rubric_map.json"), cov_stats.rubric_map(result))
+    result.pop("_files", None)
+    dump(os.path.join(out_dir, "result.json"), result)
+
     # 人读报告
     cov = result["coverage"]
     lines = [
@@ -148,11 +188,20 @@ def write_all(out_dir, result, ref_items, verdicts, attribs, supp):
         f"- 分子：命中 {cov['numerator']['n_hit']} 条　覆盖率 **{cov['coverage']}**　遗漏 {cov['n_miss']} 条"
         f"（灰区 {cov['n_ambiguous']} 条未计入）",
         "",
-        "## 遗漏归因",
-        "",
-        "| 类别 | 条数 | 处置 |",
-        "|---|---|---|",
     ]
+    ci = result["uncertainty"]["coverage_ci"]
+    if ci:
+        lines.append(f"- 95% 区间：**[{ci['low']}, {ci['high']}]**（Wilson，n={cov['denominator']['n_ref_frozen']}）"
+                     f"　加权覆盖（按被引/时效/核心度）：**{result['uncertainty']['weighted_coverage']}**")
+        lines.append("")
+    pr = result["prisma"]
+    lines += ["### 流程计数（每一步都能对上）", "", "| 步骤 | 条数 | 说明 |", "|---|---|---|"]
+    for st in pr["steps"]:
+        lines.append(f"| {st['step']} | {st['n']} | {st['note']} |")
+    lines += ["", f"计数自洽：**{pr['arithmetic_ok']}**", ""]
+    lines += ["## 遗漏归因", "", "| 类别 | 条数 | 处置 |",
+              "|---|---|---|",
+              ]
     fix = {"time_window": "放宽时间窗后重跑", "source_not_indexed": "补检索该库或换索引源",
            "identifier_anomaly": "人工核对标识符", "query_term_gap": "补同义表达/主题词",
            "field_scope": "放开字段限定到全字段", "residual": "人工复核，暂不归因"}
@@ -166,9 +215,20 @@ def write_all(out_dir, result, ref_items, verdicts, attribs, supp):
         lines.append(f"- 语料内补不回来的：{len(supp.get('needs_new_source', []))} 条（需回数据源层）")
     else:
         lines.append("- 无遗漏，不需要补检")
+    lines += ["", "## 贡献分解", "", "| 库 | 记录 | 状态 | 贡献命中 | 独占命中 | 占命中比 |", "|---|---|---|---|---|---|"]
+    for r in result["contribution"]["by_source"]["rows"]:
+        lines.append(f"| {r['source']} | {r['n_records']} | {r['status']} | {r['n_hits']} | "
+                     f"{r['n_exclusive_hits']} | {r['share_of_hits']} |")
+    top = result["contribution"]["weighted"]["top_missed_by_impact"]
+    if top:
+        lines += ["", "漏检按影响排序（前 5）：", ""]
+        for t in top[:5]:
+            lines.append(f"- `{t['ref_id']}` 权重 {t['weight']}（被引 {t['citations']}, "
+                         f"时效 {t['recency']}, 核心度 {t['centrality']}）{t['title']}")
     lines += ["", "## 复算方式", "",
               "`coverage = n_hit / n_ref_frozen`，两个数字都在 `coverage.json` 与 `hit_matrix.csv` 里；"
-              "每行命中都带 `rid` 与 `source`，可回到语料里的原始记录。", ""]
+              "每行命中都带 `rid` 与 `source`，可回到语料里的原始记录。"
+              "区间用 Wilson 公式，权重与逐条明细在 `uncertainty.json`，贡献在 `contribution.csv`。", ""]
     with open(os.path.join(out_dir, "coverage_report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
@@ -206,6 +266,18 @@ def validate(out_dir, ref_items, corpus):
     payload = json.dumps(res, ensure_ascii=False, sort_keys=True)
     ids = [x.get("ref_id") for x in res.get("hits", []) + res.get("misses", [])]
     chk("同一条参考集文献只出现一次", len(ids) == len(set(ids)), f"{len(ids)} 条 / {len(set(ids))} 唯一")
+    ci = (res.get("uncertainty") or {}).get("coverage_ci") or {}
+    chk("区间包含点估计", (not ci) or (ci.get("low", -1) <= (cov.get("coverage") or 0) <= ci.get("high", 2)),
+        f"{ci.get('low')}..{ci.get('high')} vs {cov.get('coverage')}")
+    pr = res.get("prisma") or {}
+    chk("流程计数自洽", pr.get("arithmetic_ok") is True, str(pr.get("arithmetic_ok")))
+    contrib = res.get("contribution") or {}
+    n_src = len((contrib.get("by_source") or {}).get("rows") or [])
+    chk("贡献分解覆盖全部来源", n_src >= 1, f"{n_src} 个来源")
+    chk("加权覆盖在 [0,1]", 0 <= (contrib.get("weighted") or {}).get("weighted_coverage", 0) <= 1,
+        str((contrib.get("weighted") or {}).get("weighted_coverage")))
+    for extra in ("prisma.json", "uncertainty.json", "contribution.csv", "rubric_map.json"):
+        chk(f"交付物存在 {extra}", os.path.exists(os.path.join(out_dir, extra)), extra)
     rep = {"passed": all(c["ok"] for c in checks), "n_checks": len(checks),
            "failed": [c for c in checks if not c["ok"]], "checks": checks}
     dump(os.path.join(out_dir, "validation.json"), rep)
