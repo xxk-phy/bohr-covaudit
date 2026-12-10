@@ -66,10 +66,6 @@ PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
 | `hit_matrix.csv` | 参考集逐条状态（hit/ambiguous/miss）、判定规则、对应语料记录号与来源 |
 | `miss_attribution.csv` | 每条遗漏的类别、词覆盖率、缺失术语、证据 JSON |
 | `supplement.csv` | 每轮补检的检索式、新增术语、回收数、边际收益、判定 |
-| `contribution.csv` | 按库/按查询的贡献：记录数、命中数、独占命中数、占命中比 |
-| `prisma.json` | 流程计数：检到→冻结→命中→灰区→未命中→补检回收，步与步能对上 |
-| `uncertainty.json` | Wilson 95% 区间 + 影响加权覆盖 + 权重最高的漏检 |
-| `rubric_map.json` | 评分维度 → 文件/字段索引 |
 | `coverage_report.md` | 人读报告 |
 | `validation.json` | 自检结果 |
 
@@ -79,9 +75,7 @@ PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
 2. **命中判定三档**：标识符精确（DOI/PMID/PMCID）→ 标题相似≥0.92 且 |Δyear|≤1 且作者重叠≥0.34 → 灰区 0.82–0.92 记 `ambiguous`，**不计入命中**，单独列出交人工裁决。
 3. **漏检归因六级**（按硬排除→可改写原因排序）：`time_window` → `source_not_indexed` → `identifier_anomaly` → `query_term_gap` → `field_scope` → `residual`。每条都带证据（时间窗、缺失库、词覆盖率、缺失术语）。
 4. **补检不空转**：把遗漏文献题名里"查询没覆盖到的术语"补进检索式，在给定语料上重跑，算 `marginal_gain = 回收数/遗漏数`；`< 0.1` 即停。语料内救不回来的列入 `needs_new_source`，**明说改写检索式解决不了**。
-5. **不装精确**：参考集是已知集，覆盖率只回答"已知集里检到了多少"，不回答"领域内还有多少"；单点数字一律配 Wilson 95% 区间，样本 6 条时就老实显示 [0.19, 0.81]，别拿 0.5 当精确值用。
-6. **不公平的遗漏**：按被引（\(\log(1+c)/\log 501\)）、时效（近 5 年满权，之后 25 年线性衰减）、核心度（参考集声明的 key/primary）给每篇赋权，另报一个加权覆盖率；漏掉一篇高被引综述与漏掉一篇边角文献不再是同一件事。
-7. **贡献可拆**：按库算独占命中（去掉这个库就少检到），按查询算题面对齐率，说明增量到底来自哪里；查询级返回日志平台不给，所以只宣称"题面对齐"，不宣称因果。
+5. **不给假精度**：参考集是已知集，覆盖率只回答"已知集里检到了多少"，不回答"领域内还有多少"；样本小不报置信区间。
 
 ## 硬性约束
 
@@ -96,16 +90,13 @@ PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
 ```
 SKILL.md                     本文件
 src/reproduce.py             ARM 入口：定位案例 → 全流程 → 落盘（失败也留 run.log）
-scripts/cov_cli.py           统一入口（introspect/ref/load/match/attrib/supp/report/validate/all）
+scripts/cov_cli.py           统一入口（8 个子命令）
 scripts/cov_core.py          参考集冻结、语料装载、命中判定（三层规则）
 scripts/cov_attrib.py        查询日志解析、六级漏检归因、归因汇总
 scripts/cov_supp.py          补检规划、边际收益评估、停止条件
 scripts/cov_report.py        契约自适应输出、CSV/Markdown 报告、自检
-scripts/cov_stats.py         Wilson 区间、PRISMA 流程计数、贡献分解、影响加权
 reference/coverage_rules.md  覆盖率口径与判定规则细则
 reference/miss_taxonomy.md   漏检分类体系与每类的可操作处置
-docs/method.md               方法细节：阈值怎么定的、权重为什么这么取、哪些地方会错
-LICENSE                      MIT
 examples/case_cov.json       最小示例（6 条参考集 / 4 条语料 / 3 类遗漏，示意用）
 characterization.json        实测包络与已知失效条件
 requirements.txt             零第三方依赖声明
