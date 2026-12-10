@@ -68,6 +68,7 @@ PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
 | `supplement.csv` | 每轮补检的检索式、新增术语、回收数、边际收益、判定 |
 | `coverage_report.md` | 人读报告 |
 | `validation.json` | 自检结果 |
+| `comparison.md` / `comparison.json` | 同条件对照：基础做法（参考集不去重、题名全等才算命中、漏检不列名）与本 Skill 在同一批数据上的覆盖率差、列名漏检数差 |
 
 ## 方法要点
 
