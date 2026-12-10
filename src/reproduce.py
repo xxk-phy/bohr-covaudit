@@ -61,6 +61,18 @@ def main():
                 f"status={d.get('status')}")
         except Exception as e:  # noqa: BLE001
             log(f"post-process failed: {e}")
+
+    # 同条件对照：基础做法 vs 本 Skill，数字来自同一批中间产物
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import cov_compare  # noqa: E402
+        cmp = cov_compare.build(WORK)
+        cov_compare.write(OUT, cmp)
+        if cmp:
+            log(f"comparison ok: baseline={cmp['baseline']['coverage']} "
+                f"ours={cmp['ours']['coverage']} delta={cmp['delta']['coverage']}")
+    except Exception as e:  # noqa: BLE001
+        log(f"comparison failed: {e}")
     return r.returncode
 
 
