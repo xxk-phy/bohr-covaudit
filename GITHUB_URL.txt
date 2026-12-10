@@ -1,1 +1,2 @@
 https://github.com/xxk-phy/bohr-covaudit
+SKILL.md
