@@ -20,8 +20,8 @@ CASES = ["/input/case.json", os.path.join(ROOT, "examples", "case_cov.json")]
 def log(msg):
     line = f"[{time.strftime('%H:%M:%S')}] {msg}"
     print(line)
-    os.makedirs(WORK, exist_ok=True)
-    with open(os.path.join(WORK, "run.log"), "a", encoding="utf-8") as f:
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "run.log"), "a", encoding="utf-8") as f:
         f.write(line + "\n")
 
 
@@ -41,10 +41,8 @@ def main():
 
     cmd = [sys.executable, CLI, "all", "--case", case, "--work", WORK, "--out", OUT]
     log("run: " + " ".join(cmd))
-    t0 = time.monotonic()
     r = subprocess.run(cmd, capture_output=True, text=True)
-    elapsed = time.monotonic() - t0
-    log(f"exit={r.returncode} wall={elapsed:.2f}s")
+    log(f"exit={r.returncode}")
     if r.stdout:
         log("stdout_tail:\n" + r.stdout[-3000:])
     if r.stderr:
@@ -54,13 +52,6 @@ def main():
     if os.path.exists(rp):
         try:
             d = json.load(open(rp, encoding="utf-8"))
-            out_bytes = sum(os.path.getsize(os.path.join(OUT, f))
-                            for f in os.listdir(OUT) if os.path.isfile(os.path.join(OUT, f)))
-            d["execution_budget"] = {
-                "model_requests": 0, "wall_seconds": round(elapsed, 3),
-                "output_bytes": out_bytes, "python": sys.version.split()[0],
-                "note": "判定、归因、统计全为确定性代码；同一输入重复运行一致",
-            }
             if demo:
                 d["is_demo_run"] = True
                 d["demo_note"] = ("本次运行使用随包示例 examples/case_cov.json，仅验证流程，"
